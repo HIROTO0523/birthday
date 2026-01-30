@@ -93,6 +93,13 @@
         .ui-box.fade-out { opacity: 0; }
         h1 { color: #fff; font-family: cursive; font-size: 3.5rem; text-shadow: 3px 3px rgba(0,0,0,0.1); margin-bottom: 10px; }
         p { color: rgba(255,255,255,0.7); font-size: 1rem; margin: 0; }
+
+        /* === 手机端适配 === */
+        @media (max-width: 600px) {
+            h1 { font-size: 2rem; }
+            .stage { transform: scale(0.8); margin-bottom: 50px; }
+            .wind-container { transform: translate(-50%, -50%) scale(0.7); }
+        }
     </style>
 </head>
 <body>
@@ -131,7 +138,7 @@
         const fCtx = fCanvas.getContext('2d');
         const tCanvas = document.getElementById('textCanvas');
         const tCtx = tCanvas.getContext('2d');
-        const bgm = document.getElementById('bgm'); // 获取音频元素
+        const bgm = document.getElementById('bgm'); 
 
         let fireworks = [];
         let particles = [];
@@ -171,7 +178,7 @@
             if (!canBlow) return;
             canBlow = false;
             
-            // 1. 吹气音效 (简单短声)
+            // 吹气音效
             try {
                 const blowAudio = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-hairy-birthday-blow-candle-2959.mp3');
                 blowAudio.volume = 0.5; blowAudio.play().catch(() => {});
@@ -200,8 +207,8 @@
                 document.body.classList.add('dark-mode');
                 stage.classList.add('disappear');
                 
-                // 2. 播放背景音乐 (重要)
-                bgm.volume = 0.6; // 设置音量
+                // 播放背景音乐
+                bgm.volume = 0.6;
                 bgm.play().catch((e) => console.log("音乐播放失败，可能需要用户交互:", e));
 
                 startPostSequence();
@@ -277,7 +284,7 @@
             while (particleCount--) { particles.push(new ExplosionParticle(x, y)); }
         }
 
-        // ---------------- 粒子文字 (稳定版) ----------------
+        // ---------------- 粒子文字 (稳定版 & 手机适配) ----------------
         class TextParticle {
             constructor(x, y) {
                 this.x = Math.random() * tCanvas.width;
@@ -344,7 +351,7 @@
             offscreenCanvas.height = tCanvas.height;
             
             let safeFontSize = fontSize || Math.min(tCanvas.width / text.length * 1.2, 150);
-            offCtx.font = `bold ${safeFontSize}px "Microsoft YaHei", "Segoe UI Emoji", sans-serif`; // 增加Emoji字体支持
+            offCtx.font = `bold ${safeFontSize}px "Microsoft YaHei", "Segoe UI Emoji", sans-serif`;
             offCtx.fillStyle = '#ffffff';
             offCtx.textAlign = 'center';
             offCtx.textBaseline = 'middle';
@@ -368,16 +375,34 @@
         }
 
         function startTextSequence() {
-            // 增加粒子数量以适应复杂的颜文字
             const maxParticles = 6000; 
             for(let i=0; i<maxParticles; i++) {
                 textParticles.push(new TextParticle(tCanvas.width/2, tCanvas.height));
             }
 
-            const coords1 = getTextCoordinates("亲爱的", 120);
-            const coords2 = getTextCoordinates("生日快乐", 140);
-            // 这里修改颜文字
-            const coords3 = getTextCoordinates("(｡♥‿♥｡)", 100); 
+            // === 手机端智能计算字号 ===
+            function getSmartFontSize(text) {
+                const screenW = window.innerWidth;
+                if (screenW < 600) {
+                    // 手机端：屏幕宽度的85% / 字数
+                    return Math.floor((screenW * 0.85) / text.length);
+                } else {
+                    return 140; 
+                }
+            }
+
+            // 1. "亲爱的" 
+            const fontSize1 = getSmartFontSize("亲爱的");
+            const coords1 = getTextCoordinates("亲爱的", fontSize1);
+
+            // 2. "生日快乐" 
+            const fontSize2 = getSmartFontSize("生日快乐");
+            const coords2 = getTextCoordinates("生日快乐", fontSize2);
+            
+            // 3. 颜文字 (按5个字宽估算)
+            const fontSize3 = getSmartFontSize("WWWWW") * 0.8; 
+            const coords3 = getTextCoordinates("(｡♥‿♥｡)", fontSize3);
+
 
             // 1. "亲爱的"
             setTimeout(() => {
@@ -414,7 +439,7 @@
                  textParticles.forEach(p => { if(p.alpha > 0) p.disperse(); });
             }, 9000); 
 
-            // 5. 颜文字 "(｡♥‿♥｡)"
+            // 5. 颜文字
             setTimeout(() => {
                 let activeCount = Math.min(coords3.length, textParticles.length);
                 coords3.sort(() => Math.random() - 0.5);
