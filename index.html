@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Happy Birthday</title>
+    <style>
+        :root {
+            --bg-color: #b39ddb; /* 淡紫色背景 */
+            --plate-color: #dfe6e9;
+            --c-1: #5e3e3e;
+            --c-2: #d35400;
+            --c-3: #f1c40f;
+            --c-4: #ff7675;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            height: 100vh; margin: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow: hidden; font-family: 'Microsoft YaHei', sans-serif;
+            user-select: none; transition: background-color 2.5s ease; cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        body.dark-mode {
+            background-color: #050505;
+        }
+
+        /* --- 画布 --- */
+        canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 5; display: none;
+        }
+        #textCanvas { z-index: 6; } /* 文字在烟花之上 */
+
+        /* --- 蛋糕 --- */
+        .stage {
+            position: relative; width: 320px; height: 300px;
+            display: flex; justify-content: center; align-items: flex-end;
+            margin-bottom: 30px; transition: opacity 1.5s ease 0.5s; z-index: 10;
+        }
+        .stage.disappear { opacity: 0; pointer-events: none; }
+
+        .wind-container {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 400px; height: 200px; pointer-events: none; z-index: 20; display: none;
+        }
+        .wind-path { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 200; stroke-dashoffset: 200; }
+        .wind-anim .wind-path { animation: windBlow 0.6s ease-out forwards; }
+        @keyframes windBlow {
+            0% { stroke-dashoffset: 200; opacity: 0; transform: translateX(-50px); }
+            20% { opacity: 1; }
+            100% { stroke-dashoffset: -200; opacity: 0; transform: translateX(50px); }
+        }
+
+        .obj { position: absolute; left: 50%; transform: translateX(-50%); transform-origin: bottom; opacity: 0; }
+        .plate { width: 280px; height: 12px; background: var(--plate-color); bottom: 20px; border-radius: 6px; box-shadow: 0 4px 0 #b2bec3; z-index: 1; }
+        .layer { z-index: 10; border-radius: 8px 8px 0 0; }
+        .layer-1 { width: 240px; height: 45px; background: var(--c-1); bottom: 32px; z-index: 2; }
+        .layer-2 { width: 200px; height: 40px; background: var(--c-2); bottom: 77px; z-index: 3; }
+        .layer-3 { width: 160px; height: 38px; background: var(--c-3); bottom: 117px; z-index: 4; }
+        .layer-4 { width: 120px; height: 35px; background: var(--c-4); bottom: 155px; z-index: 5; background-image: radial-gradient(circle at 50% 100%, rgba(255,255,255,0.3) 20%, transparent 25%); background-size: 15px 8px; }
+        
+        .candle { width: 8px; height: 35px; bottom: 190px; background: repeating-linear-gradient(45deg, #fff, #fff 4px, #ff6b6b 4px, #ff6b6b 8px); z-index: 1; border-radius: 2px; transform: translateX(-50%) scaleY(0); opacity: 1; }
+        .flame { width: 10px; height: 18px; background: #e17055; border-radius: 50% 50% 20% 20%; position: absolute; top: -20px; left: -1px; transform: scale(0); box-shadow: 0 0 15px #fab1a0; transform-origin: bottom; }
+        .flicker-anim { animation: flicker 0.6s infinite alternate; }
+        @keyframes flicker { from {transform:scale(1);} to {transform:scale(1.2);} }
+        .blow-anim { animation: blowOut 0.5s ease-out forwards; }
+        @keyframes blowOut {
+            0% { transform: scale(1) skewX(0); opacity: 1; }
+            40% { transform: scale(0.9) skewX(20deg) rotate(10deg); opacity: 0.8; }
+            100% { transform: scale(0.2) skewX(45deg) rotate(20deg); opacity: 0; }
+        }
+        .smoke { position: absolute; top: -25px; left: 0; width: 6px; height: 6px; background: rgba(255,255,255,0.6); border-radius: 50%; opacity: 0; }
+        .smoke-anim { animation: smokeRise 1.5s ease-out forwards; }
+        @keyframes smokeRise {
+            0% { opacity: 0; transform: translateY(0) scale(1); }
+            20% { opacity: 0.6; transform: translateY(-10px) scale(1.5); }
+            100% { opacity: 0; transform: translateY(-40px) scale(3); }
+        }
+        .anim-drop { animation: liquidDrop 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        @keyframes liquidDrop {
+            0% { opacity: 0; transform: translateX(-50%) translateY(-400px) scale(0.7, 1.8); border-radius: 50% 50% 50% 50% / 10% 10% 80% 80%; }
+            50% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.1, 0.9); border-radius: 10% 10% 20% 20%; }
+            100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1, 1); border-radius: 8px 8px 0 0; }
+        }
+        .anim-pop { animation: popUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.5) forwards; }
+        @keyframes popUp { to { transform: translateX(-50%) scaleY(1); } }
+
+        .ui-box { text-align: center; opacity: 0; transition: opacity 1s; transform: translateY(0); z-index: 100; }
+        .ui-box.show { opacity: 1; }
+        .ui-box.fade-out { opacity: 0; }
+        h1 { color: #fff; font-family: cursive; font-size: 3.5rem; text-shadow: 3px 3px rgba(0,0,0,0.1); margin-bottom: 10px; }
+        p { color: rgba(255,255,255,0.7); font-size: 1rem; margin: 0; }
+    </style>
+</head>
+<body>
+    
+    <audio id="bgm" loop>
+        <source src="bgm.MP3" type="audio/mp3">
+    </audio>
+
+    <canvas id="fireworksCanvas"></canvas>
+    <canvas id="textCanvas"></canvas>
+
+    <div class="stage" id="cakeStage">
+        <svg class="wind-container" id="wind" viewBox="0 0 200 100">
+            <path class="wind-path" d="M20,50 Q60,20 100,50" style="animation-delay: 0s;" />
+            <path class="wind-path" d="M10,60 Q50,90 90,60" style="animation-delay: 0.1s;" />
+        </svg>
+        <div class="obj plate" id="plate"></div>
+        <div class="obj layer layer-1" id="l1"></div>
+        <div class="obj layer layer-2" id="l2"></div>
+        <div class="obj layer layer-3" id="l3"></div>
+        <div class="obj layer layer-4" id="l4"></div>
+        <div class="obj candle" id="candle">
+            <div class="flame" id="flame"></div>
+            <div class="smoke" id="smoke"></div>
+        </div>
+    </div>
+
+    <div class="ui-box" id="ui">
+        <h1>Happy Birthday</h1>
+        <p>( 点击屏幕吹蜡烛 )</p>
+    </div>
+
+    <script>
+        let canBlow = false;
+        const fCanvas = document.getElementById('fireworksCanvas');
+        const fCtx = fCanvas.getContext('2d');
+        const tCanvas = document.getElementById('textCanvas');
+        const tCtx = tCanvas.getContext('2d');
+        const bgm = document.getElementById('bgm'); // 获取音频元素
+
+        let fireworks = [];
+        let particles = [];
+        let textParticles = []; 
+
+        function random(min, max) { return Math.random() * (max - min) + min; }
+        function resizeCanvas() {
+            fCanvas.width = tCanvas.width = window.innerWidth;
+            fCanvas.height = tCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ---------------- 蛋糕交互 ----------------
+        window.addEventListener('load', () => {
+            const tl = [
+                { id: 'plate', delay: 100, cls: 'anim-drop' },
+                { id: 'l1',    delay: 400, cls: 'anim-drop' },
+                { id: 'l2',    delay: 650, cls: 'anim-drop' },
+                { id: 'l3',    delay: 900, cls: 'anim-drop' },
+                { id: 'l4',    delay: 1150, cls: 'anim-drop' },
+                { id: 'candle',delay: 1600, cls: 'anim-pop' },
+                { func: () => {
+                    const f = document.getElementById('flame');
+                    f.style.transform = 'scale(1)';
+                    setTimeout(() => f.classList.add('flicker-anim'), 200);
+                }, delay: 2100 },
+                { func: () => {
+                    document.getElementById('ui').classList.add('show');
+                    canBlow = true;
+                }, delay: 2500 }
+            ];
+            tl.forEach(t => setTimeout(() => t.func ? t.func() : document.getElementById(t.id).classList.add(t.cls), t.delay));
+        });
+
+        document.addEventListener('click', () => {
+            if (!canBlow) return;
+            canBlow = false;
+            
+            // 1. 吹气音效 (简单短声)
+            try {
+                const blowAudio = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-hairy-birthday-blow-candle-2959.mp3');
+                blowAudio.volume = 0.5; blowAudio.play().catch(() => {});
+            } catch(err) {}
+
+            const flame = document.getElementById('flame');
+            const smoke = document.getElementById('smoke');
+            const ui = document.getElementById('ui');
+            const wind = document.getElementById('wind');
+            const stage = document.getElementById('cakeStage');
+
+            wind.style.display = 'block';
+            wind.classList.add('wind-anim');
+
+            setTimeout(() => {
+                flame.classList.remove('flicker-anim');
+                flame.classList.add('blow-anim');
+            }, 100);
+
+            setTimeout(() => {
+                ui.classList.add('fade-out');
+                smoke.classList.add('smoke-anim');
+            }, 500);
+
+            setTimeout(() => {
+                document.body.classList.add('dark-mode');
+                stage.classList.add('disappear');
+                
+                // 2. 播放背景音乐 (重要)
+                bgm.volume = 0.6; // 设置音量
+                bgm.play().catch((e) => console.log("音乐播放失败，可能需要用户交互:", e));
+
+                startPostSequence();
+            }, 1500);
+        });
+
+        // ---------------- 烟花系统 ----------------
+        class Firework {
+            constructor(sx, sy, tx, ty) {
+                this.x = sx; this.y = sy; this.sx = sx; this.sy = sy;
+                this.tx = tx; this.ty = ty;
+                this.distanceToTarget = Math.sqrt(Math.pow(tx - sx, 2) + Math.pow(ty - sy, 2));
+                this.distanceTraveled = 0;
+                this.coordinates = []; this.coordinateCount = 3;
+                while (this.coordinateCount--) { this.coordinates.push([this.x, this.y]); }
+                this.angle = Math.atan2(ty - sy, tx - sx);
+                this.speed = 2; this.acceleration = 1.05;
+                this.brightness = random(50, 70);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.acceleration;
+                const vx = Math.cos(this.angle) * this.speed;
+                const vy = Math.sin(this.angle) * this.speed;
+                this.distanceTraveled = Math.sqrt(Math.pow(this.sx - this.x, 2) + Math.pow(this.sy - this.y, 2));
+                if (this.distanceTraveled >= this.distanceToTarget) {
+                    createExplosion(this.tx, this.ty);
+                    fireworks.splice(index, 1);
+                } else { this.x += vx; this.y += vy; }
+            }
+            draw() {
+                fCtx.beginPath();
+                fCtx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                fCtx.lineTo(this.x, this.y);
+                fCtx.strokeStyle = 'hsl(' + random(0, 360) + ', 100%, ' + this.brightness + '%)';
+                fCtx.stroke();
+            }
+        }
+
+        class ExplosionParticle {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.coordinates = []; this.coordinateCount = 5;
+                while (this.coordinateCount--) { this.coordinates.push([this.x, this.y]); }
+                this.angle = random(0, Math.PI * 2);
+                this.speed = random(3, 15);
+                this.friction = 0.96;
+                this.gravity = 0.8;
+                this.hue = random(0, 360);
+                this.brightness = random(50, 80);
+                this.alpha = 1;
+                this.decay = random(0.01, 0.025);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.friction;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed + this.gravity;
+                this.alpha -= this.decay;
+                if (this.alpha <= this.decay) { particles.splice(index, 1); }
+            }
+            draw() {
+                fCtx.beginPath();
+                fCtx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                fCtx.lineTo(this.x, this.y);
+                fCtx.strokeStyle = 'hsla(' + this.hue + ', 100%, ' + this.brightness + '%, ' + this.alpha + ')';
+                fCtx.stroke();
+            }
+        }
+
+        function createExplosion(x, y) {
+            let particleCount = 120; 
+            while (particleCount--) { particles.push(new ExplosionParticle(x, y)); }
+        }
+
+        // ---------------- 粒子文字 (稳定版) ----------------
+        class TextParticle {
+            constructor(x, y) {
+                this.x = Math.random() * tCanvas.width;
+                this.y = Math.random() * tCanvas.height * 2;
+                this.targetX = x;
+                this.targetY = y;
+                this.vx = 0; this.vy = 0;
+                this.ease = 0.08; 
+                this.friction = 0.92;
+                this.size = 2.5; 
+                this.color = 'rgba(255, 255, 255, 1)'; 
+                this.alpha = 0; 
+                this.state = 'idle'; 
+            }
+            
+            assemble(tx, ty) {
+                this.targetX = tx; this.targetY = ty;
+                this.state = 'assembling';
+                this.alpha = 1;
+            }
+            
+            disperse() {
+                this.state = 'dispersing';
+                this.vx = (Math.random() - 0.5) * 40;
+                this.vy = (Math.random() - 0.5) * 40;
+            }
+
+            update() {
+                if (this.state === 'assembling') {
+                    let dx = this.targetX - this.x;
+                    let dy = this.targetY - this.y;
+                    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+                        this.x = this.targetX;
+                        this.y = this.targetY;
+                    } else {
+                        this.x += dx * this.ease;
+                        this.y += dy * this.ease;
+                    }
+                } else if (this.state === 'dispersing') {
+                    this.vx *= this.friction;
+                    this.vy *= this.friction;
+                    this.vy += 0.5; 
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.alpha -= 0.03;
+                }
+            }
+
+            draw() {
+                if (this.alpha <= 0.01) return;
+                tCtx.beginPath();
+                tCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                tCtx.fillStyle = this.color;
+                tCtx.globalAlpha = this.alpha;
+                tCtx.fill();
+                tCtx.globalAlpha = 1;
+            }
+        }
+
+        function getTextCoordinates(text, fontSize) {
+            const offscreenCanvas = document.createElement('canvas');
+            const offCtx = offscreenCanvas.getContext('2d');
+            offscreenCanvas.width = tCanvas.width;
+            offscreenCanvas.height = tCanvas.height;
+            
+            let safeFontSize = fontSize || Math.min(tCanvas.width / text.length * 1.2, 150);
+            offCtx.font = `bold ${safeFontSize}px "Microsoft YaHei", "Segoe UI Emoji", sans-serif`; // 增加Emoji字体支持
+            offCtx.fillStyle = '#ffffff';
+            offCtx.textAlign = 'center';
+            offCtx.textBaseline = 'middle';
+            offCtx.fillText(text, offscreenCanvas.width / 2, offscreenCanvas.height / 2);
+
+            const imageData = offCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+            const data = imageData.data;
+            let coordinates = [];
+            let density = 6; 
+            if (window.innerWidth < 600) density = 5;
+
+            for (let y = 0; y < offscreenCanvas.height; y += density) {
+                for (let x = 0; x < offscreenCanvas.width; x += density) {
+                    const alpha = data[((x + y * offscreenCanvas.width) * 4) + 3];
+                    if (alpha > 128) {
+                        coordinates.push({ x, y });
+                    }
+                }
+            }
+            return coordinates;
+        }
+
+        function startTextSequence() {
+            // 增加粒子数量以适应复杂的颜文字
+            const maxParticles = 6000; 
+            for(let i=0; i<maxParticles; i++) {
+                textParticles.push(new TextParticle(tCanvas.width/2, tCanvas.height));
+            }
+
+            const coords1 = getTextCoordinates("亲爱的", 120);
+            const coords2 = getTextCoordinates("生日快乐", 140);
+            // 这里修改颜文字
+            const coords3 = getTextCoordinates("(｡♥‿♥｡)", 100); 
+
+            // 1. "亲爱的"
+            setTimeout(() => {
+                let activeCount = Math.min(coords1.length, textParticles.length);
+                for(let i=0; i < textParticles.length; i++) {
+                    if (i < activeCount) {
+                        textParticles[i].assemble(coords1[i].x, coords1[i].y);
+                    } else {
+                        textParticles[i].alpha = 0;
+                    }
+                }
+            }, 1000);
+
+            // 2. 打散
+            setTimeout(() => {
+                 textParticles.forEach(p => { if(p.alpha > 0) p.disperse(); });
+            }, 4000); 
+
+            // 3. "生日快乐"
+            setTimeout(() => {
+                let activeCount = Math.min(coords2.length, textParticles.length);
+                coords2.sort(() => Math.random() - 0.5);
+                for(let i=0; i < textParticles.length; i++) {
+                    textParticles[i].state = 'idle';
+                    textParticles[i].alpha = 1;
+                    textParticles[i].vx = textParticles[i].vy = 0; 
+                    if (i < activeCount) textParticles[i].assemble(coords2[i].x, coords2[i].y);
+                    else textParticles[i].disperse(); 
+                }
+            }, 5500); 
+
+            // 4. 打散 "生日快乐"
+            setTimeout(() => {
+                 textParticles.forEach(p => { if(p.alpha > 0) p.disperse(); });
+            }, 9000); 
+
+            // 5. 颜文字 "(｡♥‿♥｡)"
+            setTimeout(() => {
+                let activeCount = Math.min(coords3.length, textParticles.length);
+                coords3.sort(() => Math.random() - 0.5);
+                for(let i=0; i < textParticles.length; i++) {
+                    textParticles[i].state = 'idle';
+                    textParticles[i].alpha = 1;
+                    textParticles[i].vx = textParticles[i].vy = 0; 
+                    if (i < activeCount) textParticles[i].assemble(coords3[i].x, coords3[i].y);
+                    else textParticles[i].disperse(); 
+                }
+            }, 10500); 
+        }
+
+        function loop() {
+            requestAnimationFrame(loop);
+            
+            fCtx.globalCompositeOperation = 'destination-out';
+            fCtx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            fCtx.fillRect(0, 0, fCanvas.width, fCanvas.height);
+            fCtx.globalCompositeOperation = 'lighter';
+
+            for(let i = fireworks.length - 1; i >= 0; i--) {
+                fireworks[i].draw(); fireworks[i].update(i);
+            }
+            for(let i = particles.length - 1; i >= 0; i--) {
+                particles[i].draw(); particles[i].update(i);
+            }
+            
+            if (Math.random() < 0.04) { 
+                let targetX = random(fCanvas.width * 0.2, fCanvas.width * 0.8);
+                let targetY = random(fCanvas.height * 0.1, fCanvas.height * 0.4);
+                fireworks.push(new Firework(fCanvas.width / 2, fCanvas.height, targetX, targetY));
+            }
+
+            tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+            tCtx.globalCompositeOperation = 'source-over'; 
+            for(let i = textParticles.length - 1; i >= 0; i--) {
+                textParticles[i].draw();
+                textParticles[i].update();
+            }
+        }
+
+        function startPostSequence() {
+            fCanvas.style.display = 'block';
+            tCanvas.style.display = 'block';
+            loop(); 
+            startTextSequence(); 
+        }
+    </script>
+</body>
+</html>
